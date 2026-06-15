@@ -1,40 +1,46 @@
 import json
 from pathlib import Path
+
 import tensorflow as tf
 from tensorflow.keras import layers, models
 
-DATA_DIR = Path("data/frames")
-MODEL_DIR = Path("models")
-MODEL_DIR.mkdir(exist_ok=True)
+ROOT_DIR = Path(__file__).resolve().parents[1]
+TRAIN_DIR = ROOT_DIR / "data" / "frames" / "train"
+VALIDATION_DIR = ROOT_DIR / "data" / "frames" / "validation"
+MODEL_DIR = ROOT_DIR / "models"
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 IMG_SIZE = (224, 224)
 BATCH_SIZE = 32
 EPOCHS = 15
 SEED = 42
 
+
 def main():
     train_ds = tf.keras.utils.image_dataset_from_directory(
-        DATA_DIR,
-        validation_split=0.2,
-        subset="training",
+        TRAIN_DIR,
         seed=SEED,
         image_size=IMG_SIZE,
         batch_size=BATCH_SIZE,
+        shuffle=True,
     )
 
     val_ds = tf.keras.utils.image_dataset_from_directory(
-        DATA_DIR,
-        validation_split=0.2,
-        subset="validation",
-        seed=SEED,
+        VALIDATION_DIR,
         image_size=IMG_SIZE,
         batch_size=BATCH_SIZE,
+        shuffle=False,
     )
 
     class_names = train_ds.class_names
+    if class_names != val_ds.class_names:
+        raise ValueError(
+            "Training and validation folders must contain the same room classes."
+        )
+
     print("Classes:", class_names)
 
-    with open(MODEL_DIR / "labels.json", "w") as f:
+    with open(MODEL_DIR / "labels.json", "w", encoding="utf-8") as f:
         json.dump(class_names, f)
 
     AUTOTUNE = tf.data.AUTOTUNE
@@ -47,6 +53,7 @@ def main():
         layers.RandomRotation(0.05),
         layers.RandomZoom(0.1),
         layers.RandomContrast(0.1),
+        layers.RandomBrightness(0.1),
     ])
 
     base_model = tf.keras.applications.MobileNetV2(
@@ -83,13 +90,14 @@ def main():
             mode="max",
         ),
         tf.keras.callbacks.EarlyStopping(
-            monitor="val_loss",
+            monitor="val_accuracy",
+            mode="max",
             patience=4,
             restore_best_weights=True,
         ),
     ]
 
-    history = model.fit(
+    model.fit(
         train_ds,
         validation_data=val_ds,
         epochs=EPOCHS,
@@ -99,9 +107,9 @@ def main():
     model.save(MODEL_DIR / "room_model.keras")
     print("Model saved to models/room_model.keras")
 
+
 if __name__ == "__main__":
     main()
-
 
 
 
