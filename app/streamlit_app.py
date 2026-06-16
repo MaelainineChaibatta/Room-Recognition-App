@@ -1,11 +1,9 @@
 import json
 from pathlib import Path
-
 import numpy as np
 import streamlit as st
 import tensorflow as tf
 from PIL import Image
-
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT_DIR / "models" / "room_model.keras"
